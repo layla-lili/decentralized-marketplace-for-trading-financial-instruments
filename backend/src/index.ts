@@ -1,0 +1,39 @@
+import express from "express";
+import cors from "cors";
+import { prisma } from "./db";
+import { usersRouter } from "./routes/users";
+
+const app = express();
+const PORT = 3000;
+
+// === MIDDLEWARE ===
+app.use(express.json());
+app.use(cors());
+
+// === LOGGING MIDDLEWARE ===
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+  next();
+});
+
+// === HEALTH CHECK ROUTE ===
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", timestamp: new Date() });
+});
+
+// === ERROR HANDLING ===
+app.use((err: any, req: any, res: any, next: any) => {
+  console.error("Error:", err);
+  res.status(err.status || 500).json({
+    error: err.message || "Internal server error",
+  });
+});
+
+// === ROUTES ===
+app.use("/api/users", usersRouter);
+
+// === START SERVER ===
+app.listen(PORT, () => {
+  console.log(`🚀 Server running at http://localhost:${PORT}`);
+  console.log(`📊 Health check: http://localhost:${PORT}/health`);
+});
