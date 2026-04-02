@@ -3,6 +3,7 @@ import cors from "cors";
 import { prisma } from "./db";
 import { usersRouter } from "./routes/users";
 import { ordersRouter } from "./routes/orders";
+import tradesRouter from "./routes/trades";
 
 const app = express();
 const PORT = 3000;
@@ -32,7 +33,8 @@ app.use((err: any, req: any, res: any, next: any) => {
 
 // === ROUTES ===
 app.use("/api/users", usersRouter);
-app.use('/api/orders', ordersRouter);
+app.use("/api/orders", ordersRouter);
+app.use("/api/trades", tradesRouter);
 
 // === START SERVER ===
 app.listen(PORT, () => {
