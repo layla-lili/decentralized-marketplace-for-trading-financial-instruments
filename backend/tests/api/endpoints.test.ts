@@ -17,7 +17,10 @@ describe("API Endpoints - Full Integration", () => {
 
     const response = await fetch(url, options);
     if (!response.ok) {
-      throw new Error(`API call failed: ${response.statusText}`);
+      const text = await response.text();
+      throw new Error(
+        `API call failed: ${response.statusText} - ${text.substring(0, 200)}`,
+      );
     }
     return response.json();
   }
@@ -72,11 +75,12 @@ describe("API Endpoints - Full Integration", () => {
 
   describe("Order Routes", () => {
     it("POST /orders - should create order", async () => {
+      // Use Creator who has 3650 TRG (can afford 10 CLV @ $10 = 100 TRG reserve)
       const response = await apiCall("POST", `${API_URL}/orders`, {
-        userAddress: "0xaya123...",
+        userAddress: "0xcreator789...",
         assetSymbol: "CLV",
         type: "BUY",
-        quantity: "100",
+        quantity: "10",
         price: "10",
       });
 
@@ -140,9 +144,12 @@ describe("API Endpoints - Full Integration", () => {
         `${API_URL}/trades/user/0xaya123...`,
       );
 
-      expect(response).to.be.an("array");
+      // Response is { address, trades: [...] }
+      expect(response).to.have.property("address");
+      expect(response).to.have.property("trades");
+      expect(response.trades).to.be.an("array");
 
-      response.forEach((trade: any) => {
+      response.trades.forEach((trade: any) => {
         expect(trade).to.have.property("quantity");
         expect(trade).to.have.property("price");
       });

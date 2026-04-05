@@ -140,7 +140,10 @@ router.post("/", async (req, res) => {
     // NEW: Try to match immediately!
     const matchedOrder = await matchOrder(order);
 
-    res.status(201).json(matchedOrder);
+    res.status(201).json({
+      orderId: matchedOrder.id,
+      ...matchedOrder,
+    });
   } catch (error) {
     console.error("Error creating order:", error);
     res.status(500).json({ error: "Error creating order" });

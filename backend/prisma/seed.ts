@@ -47,7 +47,7 @@ async function main() {
 
   console.log("✓ Created assets", assets.length);
 
-  // 3. Create 2 users
+  // 3. Create 3 users: Aya, Beatriz, and Creator/Issuer
   const users = await Promise.all([
     prisma.user.create({
       data: {
@@ -61,21 +61,84 @@ async function main() {
         legalName: "Beatriz Silva",
       },
     }),
+    prisma.user.create({
+      data: {
+        address: "0xcreator789...",
+        legalName: "Contract Creator",
+      },
+    }),
   ]);
   console.log("✓ Created users", users.length);
-  // 4. Create platform balances
-  for (const user of users) {
+
+  // 4. Create platform balances according to specification
+  // Distribution per spec:
+  // - Aya: 200 TRG, 10 CLV, 2 GOV, 0 ROO
+  // - Beatriz: 150 TRG, 0 CLV, 5 GOV, 20 ROO
+  // - Creator: remainder of all assets
+
+  const distribution: Record<string, Record<string, string>> = {
+    "Aya Merchant": {
+      TRG: "200",
+      CLV: "10",
+      ROO: "0",
+      GOV: "2",
+    },
+    "Beatriz Silva": {
+      TRG: "150",
+      CLV: "0",
+      ROO: "20",
+      GOV: "5",
+    },
+  };
+
+  // Total supply per asset (from spec)
+  const totalSupply: Record<string, number> = {
+    TRG: 4000,
+    CLV: 100,
+    ROO: 100,
+    GOV: 20,
+  };
+
+  // Create balances for Aya and Beatriz
+  for (const user of users.slice(0, 2)) {
     for (const asset of assets) {
+      const amount = distribution[user.legalName]?.[asset.symbol] || "0";
       await prisma.platformBalance.create({
         data: {
           userId: user.id,
           assetId: asset.id,
-          balance: "1000", // 1000 tokens as string (important!)
+          balance: amount,
           reserved: "0",
         },
       });
     }
   }
+
+  // Create balances for creator with remainder
+  const creator = users[2];
+  for (const asset of assets) {
+    let remaining = totalSupply[asset.symbol];
+
+    // Subtract Aya's and Beatriz's amounts
+    remaining -= parseInt(
+      distribution["Aya Merchant"]?.[asset.symbol] || "0",
+      10,
+    );
+    remaining -= parseInt(
+      distribution["Beatriz Silva"]?.[asset.symbol] || "0",
+      10,
+    );
+
+    await prisma.platformBalance.create({
+      data: {
+        userId: creator.id,
+        assetId: asset.id,
+        balance: remaining.toString(),
+        reserved: "0",
+      },
+    });
+  }
+
   // 5. Close database connection
 
   console.log("✅ Seed complete!");

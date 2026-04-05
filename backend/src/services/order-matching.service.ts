@@ -301,16 +301,32 @@ async function matchOrder(order: Order) {
       matchQty,
       counterOrder.price, // Taker pays maker's price
     );
+    console.log(
+      `✓ Trade created: ID=${trade.id}, Quantity=${trade.quantity}, Price=${trade.price}`,
+    );
+    console.log(`  Details: ${JSON.stringify(trade, null, 2)}`);
 
     // Update balances
     await settleTradeBalances(trade, buyOrder, sellOrder);
 
     // Update order status
     currentOrder = await updateOrderStatusAfterMatch(currentOrder, matchQty);
+    console.log(
+      `✓ Main order updated: ID=${currentOrder.id}, Status=${currentOrder.status}, Remaining=${currentOrder.quantity}`,
+    );
+    console.log(`  Details: ${JSON.stringify(currentOrder, null, 2)}`);
     counterOrder = await updateOrderStatusAfterMatch(counterOrder, matchQty);
+    console.log(
+      `✓ Counter order updated: ID=${counterOrder.id}, Status=${counterOrder.status}, Remaining=${counterOrder.quantity}`,
+    );
+    console.log(`  Details: ${JSON.stringify(counterOrder, null, 2)}`);
 
     remainingQuantity -= matchQtyBig;
   }
 
+  console.log(
+    `✓ Matching complete: Final Status=${currentOrder.status}, Remaining Qty=${currentOrder.quantity}`,
+  );
+  console.log(`  Final Order: ${JSON.stringify(currentOrder, null, 2)}`);
   return currentOrder;
 }
