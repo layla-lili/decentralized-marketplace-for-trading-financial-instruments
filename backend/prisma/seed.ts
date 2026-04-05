@@ -75,23 +75,48 @@ async function main() {
   // - Aya: 200 TRG, 10 CLV, 2 GOV, 0 ROO
   // - Beatriz: 150 TRG, 0 CLV, 5 GOV, 20 ROO
   // - Creator: remainder of all assets
-
+  // Distribution per specification
   const distribution: Record<string, Record<string, string>> = {
-    "Aya Merchant": {
+    aya: {
       TRG: "200",
       CLV: "10",
-      ROO: "0",
       GOV: "2",
+      ROO: "0",
     },
-    "Beatriz Silva": {
+    beatriz: {
       TRG: "150",
       CLV: "0",
-      ROO: "20",
       GOV: "5",
+      ROO: "20",
     },
   };
 
-  // Total supply per asset (from spec)
+  // Creator keeps remainder
+  const creator = users[2]; // Assuming users[0]=Aya, users[1]=Beatriz, users[2]=Creator
+
+  const balances: any = [];
+
+  // Distribute to Aya and Beatriz
+  for (const username of ["aya", "beatriz"]) {
+    const user = users.find((u) =>
+      username === "aya"
+        ? u.legalName === "Aya Merchant"
+        : u.legalName === "Beatriz Silva",
+    );
+    if (!user) continue;
+
+    for (const asset of assets) {
+      const amount = distribution[username][asset.symbol] || "0";
+      balances.push({
+        userId: user.id,
+        assetId: asset.id,
+        balance: amount,
+        reserved: "0",
+      });
+    }
+  }
+
+  // Creator gets remainder
   const totalSupply: Record<string, number> = {
     TRG: 4000,
     CLV: 100,
@@ -99,47 +124,28 @@ async function main() {
     GOV: 20,
   };
 
-  // Create balances for Aya and Beatriz
-  for (const user of users.slice(0, 2)) {
-    for (const asset of assets) {
-      const amount = distribution[user.legalName]?.[asset.symbol] || "0";
-      await prisma.platformBalance.create({
-        data: {
-          userId: user.id,
-          assetId: asset.id,
-          balance: amount,
-          reserved: "0",
-        },
-      });
-    }
-  }
-
-  // Create balances for creator with remainder
-  const creator = users[2];
   for (const asset of assets) {
     let remaining = totalSupply[asset.symbol];
 
     // Subtract Aya's and Beatriz's amounts
-    remaining -= parseInt(
-      distribution["Aya Merchant"]?.[asset.symbol] || "0",
-      10,
-    );
-    remaining -= parseInt(
-      distribution["Beatriz Silva"]?.[asset.symbol] || "0",
-      10,
-    );
+    for (const username of ["aya", "beatriz"]) {
+      remaining -= parseInt(distribution[username][asset.symbol] || "0", 10);
+    }
 
-    await prisma.platformBalance.create({
-      data: {
-        userId: creator.id,
-        assetId: asset.id,
-        balance: remaining.toString(),
-        reserved: "0",
-      },
+    balances.push({
+      userId: creator.id,
+      assetId: asset.id,
+      balance: remaining.toString(),
+      reserved: "0",
     });
   }
 
-  // 5. Close database connection
+  // 5. Create all platform balances
+  await prisma.platformBalance.createMany({
+    data: balances,
+  });
+
+  console.log("✓ Created platform balances", balances.length);
 
   console.log("✅ Seed complete!");
 }
