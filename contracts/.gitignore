@@ -1,0 +1,33 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+npm-debug.log*
+
+# Foundry
+foundry/cache/
+foundry/out/
+foundry/.git/
+foundry/broadcast/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Build artifacts
+dist/
+build/
+
+# Temporary files
+tmp/
+temp/
+
+#lib
+lib/
+
+

@@ -18,7 +18,7 @@ async function main() {
     }),
     prisma.asset.create({
       data: {
-        name: "Clearview Token",
+        name: "Clove Company Token",
         symbol: "CLV",
         type: "SHARE",
         contractAddress: "0x2345678901234567890123456789012345678901",
