@@ -10,33 +10,35 @@
     "petersburgBlock": 0,
     "istanbulBlock": 0,
     "berlinBlock": 0,
-    "londonBlock": 0,
-    "clique": {
-      "period": 2,
-      "epoch": 30000
+    "londonBlock": null,
+    "qbft": {
+      "blockPeriodSeconds": 5,
+      "epochLength": 30000,
+      "requestTimeoutSeconds": 10,
+      "transitionBlock": 0
     }
   },
   "difficulty": "0x1",
   "gasLimit": "0x1c9c380",
-  "timestamp": "0x69dd858a",
+  "timestamp": "0x69dd9381",
   "alloc": {
-    "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A": {
+    "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a": {
       "balance": "0x2b5e3af16b1880000"
     },
-    "0x1563915e194D8CfBA1943570603F7606A3115508": {
+    "0x1563915e194d8cfba1943570603f7606a3115508": {
       "balance": "0x2b5e3af16b1880000"
     },
-    "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB": {
+    "0x5cbdd86a2fa8dc4bddd8a8f69dba48572eec07fb": {
       "balance": "0x2b5e3af16b1880000"
     },
-    "0x7564105E977516C53bE337314c7E53838967bDaC": {
+    "0x7564105e977516c53be337314c7e53838967bdac": {
       "balance": "0x2b5e3af16b1880000"
     },
-    "0xe1fAE9b4fAB2F5726677ECfA912d96b0B683e6a9": {
+    "0xe1fae9b4fab2f5726677ecfa912d96b0b683e6a9": {
       "balance": "0x2b5e3af16b1880000"
     }
   },
-  "extradata": "0x000000000000000000000000000000000000000000000000000000000000000019E7E376E7C213B7E7e7e46cc70A5dD086DAff2A1563915e194D8CfBA1943570603F7606A31155085CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "extraData": "0xf87aa00000000000000000000000000000000000000000000000000000000000000000f8549419e7e376e7c213b7e7e7e46cc70a5dd086daff2a941563915e194d8cfba1943570603f7606a3115508945cbdd86a2fa8dc4bddd8a8f69dba48572eec07fb947564105e977516c53be337314c7e53838967bdacc080c0",
   "nonce": "0x0",
   "mixhash": "0x0000000000000000000000000000000000000000000000000000000000000000"
 }

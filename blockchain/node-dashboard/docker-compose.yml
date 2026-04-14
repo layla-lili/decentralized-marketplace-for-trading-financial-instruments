@@ -4,6 +4,9 @@
 networks:
   benchy-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
 
 volumes:
   alice-data:
@@ -18,9 +21,13 @@ services:
     image: hyperledger/besu:latest
     container_name: benchy-alice
     networks:
-      - benchy-network
+      benchy-network:
+        ipv4_address: 172.21.0.10
+    ports:
+      - "8001:8545"
+      - "8547:8546"
     environment:
-      BESU_OPTS: "-Xmx256m"
+      BESU_OPTS: "-Xmx512m"
     volumes:
       - ./config/genesis.json:/etc/besu/genesis.json:ro
       - ./config/static-nodes.json:/etc/besu/static-nodes.json:ro
@@ -44,6 +51,7 @@ services:
       - --rpc-ws-port=8546
       - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
       - --logging=INFO
+      - --sync-min-peers=0
     restart: unless-stopped
     deploy:
       resources:
@@ -56,9 +64,13 @@ services:
     image: hyperledger/besu:latest
     container_name: benchy-bob
     networks:
-      - benchy-network
+      benchy-network:
+        ipv4_address: 172.21.0.11
+    ports:
+      - "8002:8545"
+      - "8548:8546"
     environment:
-      BESU_OPTS: "-Xmx256m"
+      BESU_OPTS: "-Xmx512m"
     volumes:
       - ./config/genesis.json:/etc/besu/genesis.json:ro
       - ./config/static-nodes.json:/etc/besu/static-nodes.json:ro
@@ -82,6 +94,7 @@ services:
       - --rpc-ws-port=8546
       - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
       - --logging=INFO
+      - --sync-min-peers=0
     restart: unless-stopped
     deploy:
       resources:
@@ -94,9 +107,13 @@ services:
     image: hyperledger/besu:latest
     container_name: benchy-cassandra
     networks:
-      - benchy-network
+      benchy-network:
+        ipv4_address: 172.21.0.12
+    ports:
+      - "8003:8545"
+      - "8549:8546"
     environment:
-      BESU_OPTS: "-Xmx256m"
+      BESU_OPTS: "-Xmx512m"
     volumes:
       - ./config/genesis.json:/etc/besu/genesis.json:ro
       - ./config/static-nodes.json:/etc/besu/static-nodes.json:ro
@@ -120,6 +137,7 @@ services:
       - --rpc-ws-port=8546
       - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
       - --logging=INFO
+      - --sync-min-peers=0
     restart: unless-stopped
     deploy:
       resources:
@@ -132,9 +150,13 @@ services:
     image: hyperledger/besu:latest
     container_name: benchy-driss
     networks:
-      - benchy-network
+      benchy-network:
+        ipv4_address: 172.21.0.13
+    ports:
+      - "8004:8545"
+      - "8550:8546"
     environment:
-      BESU_OPTS: "-Xmx256m"
+      BESU_OPTS: "-Xmx512m"
     volumes:
       - ./config/genesis.json:/etc/besu/genesis.json:ro
       - ./config/static-nodes.json:/etc/besu/static-nodes.json:ro
@@ -158,6 +180,7 @@ services:
       - --rpc-ws-port=8546
       - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
       - --logging=INFO
+      - --sync-min-peers=0
     restart: unless-stopped
     deploy:
       resources:
@@ -170,12 +193,12 @@ services:
     image: hyperledger/besu:latest
     container_name: benchy-elena
     networks:
-      - benchy-network
+      benchy-network:
+        ipv4_address: 172.21.0.14
     ports:
-      - "8005:8545"   # HTTP RPC (only exposed node)
-      - "8551:8546"   # WebSocket RPC
+      - "8005:8545"
     environment:
-      BESU_OPTS: "-Xmx256m"
+      BESU_OPTS: "-Xmx512m"
     volumes:
       - ./config/genesis.json:/etc/besu/genesis.json:ro
       - ./config/static-nodes.json:/etc/besu/static-nodes.json:ro
