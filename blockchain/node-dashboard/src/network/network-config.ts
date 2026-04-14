@@ -5,8 +5,8 @@
 
 export interface NodeConfig {
   name: string; // Alice, Bob, Cassandra, Driss, Elena
-  client: "geth" | "nethermind"; // Client implementation
-  isValidator: boolean; // Validator in clique consensus
+  client: "besu"; // Client implementation (QBFT requires Besu)
+  isValidator: boolean; // Validator in QBFT consensus
   p2pPort: number; // P2P discovery port (8541-8545)
   rpcPort: number; // HTTP RPC port (8001-8005)
   address: string; // Ethereum address (no 0x prefix in genesis)
@@ -17,7 +17,8 @@ export interface NodeConfig {
 
 /**
  * Network node definitions
- * 3 validators (Alice, Bob, Cassandra) + 2 non-validators (Driss, Elena)
+ * 4 validators (Alice, Bob, Cassandra, Driss) + 1 RPC endpoint (Elena)
+ * All nodes run Besu with QBFT consensus
  *
  * Private keys are used for transaction signing
  * Addresses are derived from the private keys using Ethereum's secp256k1 elliptic curve
@@ -25,7 +26,7 @@ export interface NodeConfig {
 export const NETWORK_NODES: NodeConfig[] = [
   {
     name: "Alice",
-    client: "geth",
+    client: "besu",
     isValidator: true,
     p2pPort: 8541,
     rpcPort: 8001,
@@ -38,7 +39,7 @@ export const NETWORK_NODES: NodeConfig[] = [
   },
   {
     name: "Bob",
-    client: "geth",
+    client: "besu",
     isValidator: true,
     p2pPort: 8542,
     rpcPort: 8002,
@@ -50,7 +51,7 @@ export const NETWORK_NODES: NodeConfig[] = [
   },
   {
     name: "Cassandra",
-    client: "nethermind",
+    client: "besu",
     isValidator: true,
     p2pPort: 8543,
     rpcPort: 8003,
@@ -62,8 +63,8 @@ export const NETWORK_NODES: NodeConfig[] = [
   },
   {
     name: "Driss",
-    client: "geth",
-    isValidator: false,
+    client: "besu",
+    isValidator: true,
     p2pPort: 8544,
     rpcPort: 8004,
     address: "0x7564105E977516C53bE337314c7E53838967bDaC",
@@ -74,7 +75,7 @@ export const NETWORK_NODES: NodeConfig[] = [
   },
   {
     name: "Elena",
-    client: "geth",
+    client: "besu",
     isValidator: false,
     p2pPort: 8545,
     rpcPort: 8005,
@@ -92,10 +93,12 @@ export const NETWORK_NODES: NodeConfig[] = [
 export const NETWORK_CONFIG = {
   chainId: 31337,
   networkId: 31337,
-  // Clique consensus parameters
-  clique: {
-    period: 2, // Seconds between blocks
-    epoch: 30000, // Epoch length (recalculate signers)
+  // QBFT (Quorum Byzantine Fault Tolerance) consensus parameters
+  qbft: {
+    blockPeriodSeconds: 5, // Seconds between blocks
+    epochLength: 30000, // Epoch length (when to recalculate validator set)
+    requestTimeoutSeconds: 10, // QBFT request timeout
+    transitionBlock: 0, // Block number to activate QBFT (0 = genesis)
   },
   // Gas configuration
   gasLimit: "0x1c9c380", // 30,000,000 wei

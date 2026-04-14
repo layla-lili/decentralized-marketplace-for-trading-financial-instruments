@@ -1,0 +1,206 @@
+# Docker Compose for QBFT Private Ethereum Network
+# 4 Validators (Alice, Bob, Cassandra, Driss) + 1 RPC Node (Elena)
+
+networks:
+  benchy-network:
+    driver: bridge
+
+volumes:
+  alice-data:
+  bob-data:
+  cassandra-data:
+  driss-data:
+  elena-data:
+
+services:
+  # ALICE - Validator #1
+  alice:
+    image: hyperledger/besu:latest
+    container_name: benchy-alice
+    networks:
+      - benchy-network
+    environment:
+      BESU_OPTS: "-Xmx256m"
+    volumes:
+      - ./config/genesis.json:/etc/besu/genesis.json:ro
+      - ./config/alice/key:/root/.besu/key
+      - alice-data:/root/.besu
+    command:
+      - --data-path=/root/.besu
+      - --genesis-file=/etc/besu/genesis.json
+      - --node-private-key-file=/root/.besu/key
+      - --p2p-port=30303
+      - --p2p-interface=0.0.0.0
+      - --p2p-enabled=true
+      - --discovery-enabled=false
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --rpc-http-cors-origins=*
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --engine-rpc-enabled=true
+      - --engine-rpc-port=8552
+      - --logging=INFO
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # BOB - Validator #2
+  bob:
+    image: hyperledger/besu:latest
+    container_name: benchy-bob
+    networks:
+      - benchy-network
+    environment:
+      BESU_OPTS: "-Xmx256m"
+    volumes:
+      - ./config/genesis.json:/etc/besu/genesis.json:ro
+      - ./config/bob/key:/root/.besu/key
+      - bob-data:/root/.besu
+    command:
+      - --data-path=/root/.besu
+      - --genesis-file=/etc/besu/genesis.json
+      - --node-private-key-file=/root/.besu/key
+      - --p2p-port=30303
+      - --p2p-interface=0.0.0.0
+      - --p2p-enabled=true
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --rpc-http-cors-origins=*
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --engine-rpc-enabled=true
+      - --engine-rpc-port=8552
+      - --logging=INFO
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # CASSANDRA - Validator #3
+  cassandra:
+    image: hyperledger/besu:latest
+    container_name: benchy-cassandra
+    networks:
+      - benchy-network
+    environment:
+      BESU_OPTS: "-Xmx256m"
+    volumes:
+      - ./config/genesis.json:/etc/besu/genesis.json:ro
+      - ./config/cassandra/key:/root/.besu/key
+      - cassandra-data:/root/.besu
+    command:
+      - --data-path=/root/.besu
+      - --genesis-file=/etc/besu/genesis.json
+      - --node-private-key-file=/root/.besu/key
+      - --p2p-port=30303
+      - --p2p-interface=0.0.0.0
+      - --p2p-enabled=true
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --rpc-http-cors-origins=*
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --engine-rpc-enabled=true
+      - --engine-rpc-port=8552
+      - --logging=INFO
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # DRISS - Validator #4
+  driss:
+    image: hyperledger/besu:latest
+    container_name: benchy-driss
+    networks:
+      - benchy-network
+    environment:
+      BESU_OPTS: "-Xmx256m"
+    volumes:
+      - ./config/genesis.json:/etc/besu/genesis.json:ro
+      - ./config/driss/key:/root/.besu/key
+      - driss-data:/root/.besu
+    command:
+      - --data-path=/root/.besu
+      - --genesis-file=/etc/besu/genesis.json
+      - --node-private-key-file=/root/.besu/key
+      - --p2p-port=30303
+      - --p2p-interface=0.0.0.0
+      - --p2p-enabled=true
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --rpc-http-cors-origins=*
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH,NET,WEB3,QBFT,ADMIN
+      - --engine-rpc-enabled=true
+      - --engine-rpc-port=8552
+      - --logging=INFO
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # ELENA - RPC Node (Non-Validator)
+  elena:
+    image: hyperledger/besu:latest
+    container_name: benchy-elena
+    networks:
+      - benchy-network
+    ports:
+      - "8005:8545"   # HTTP RPC (only exposed node)
+      - "8551:8546"   # WebSocket RPC
+    environment:
+      BESU_OPTS: "-Xmx256m"
+    volumes:
+      - ./config/genesis.json:/etc/besu/genesis.json:ro
+      - elena-data:/root/.besu
+    command:
+      - --data-path=/root/.besu
+      - --genesis-file=/etc/besu/genesis.json
+      - --p2p-port=30303
+      - --p2p-interface=0.0.0.0
+      - --p2p-enabled=true
+      - --rpc-http-enabled=true
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-port=8545
+      - --rpc-http-api=ETH,NET,WEB3,ADMIN
+      - --rpc-http-cors-origins=*
+      - --rpc-ws-enabled=true
+      - --rpc-ws-host=0.0.0.0
+      - --rpc-ws-port=8546
+      - --rpc-ws-api=ETH,NET,WEB3,ADMIN
+      - --engine-rpc-enabled=true
+      - --engine-rpc-port=8552
+      - --logging=INFO
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M

@@ -1,6 +1,6 @@
 /**
  * Genesis.json Generator
- * Creates genesis configuration for private Ethereum network with clique consensus
+ * Creates genesis configuration for private Ethereum network with QBFT consensus
  */
 
 import { logger } from "../utils/logger";
@@ -10,9 +10,11 @@ interface AllocationEntry {
   balance: string;
 }
 
-interface CliqueConfig {
-  period: number;
-  epoch: number;
+interface QbftConfig {
+  blockPeriodSeconds: number;
+  epochLength: number;
+  requestTimeoutSeconds: number;
+  transitionBlock: number;
 }
 
 interface GenesisConfig {
@@ -28,8 +30,7 @@ interface GenesisConfig {
     istanbulBlock: number;
     berlinBlock: number;
     londonBlock: number;
-    clique: CliqueConfig;
-    terminalTotalDifficulty?: number; // Optional - not needed for pure PoA
+    qbft: QbftConfig;
   };
   difficulty: string;
   gasLimit: string;
@@ -41,28 +42,80 @@ interface GenesisConfig {
 }
 
 /**
- * Generate genesis.json configuration for clique consensus
+ * Simple RLP encoder for list of byte strings
+ * @param items Array of hex strings (without 0x prefix)
+ * @returns RLP-encoded as hex string (without 0x prefix)
+ */
+function encodeRlpList(items: string[]): string {
+  // Convert hex strings to buffers
+  const buffers = items.map((item) => Buffer.from(item, "hex"));
+
+  // Calculate total length
+  let totalLength = 0;
+  const encodedItems: Buffer[] = [];
+
+  for (const buf of buffers) {
+    if (buf.length === 0) {
+      encodedItems.push(Buffer.from([0x80])); // Empty string encoding
+    } else if (buf.length === 1 && buf[0] < 128) {
+      encodedItems.push(buf); // Single byte < 128 is encoded as itself
+    } else if (buf.length < 56) {
+      // String of length < 56 bytes: 0x80 + length + data
+      encodedItems.push(Buffer.concat([Buffer.from([0x80 + buf.length]), buf]));
+    } else {
+      // String of length >= 56 bytes: 0xb7 + length-of-length + length + data
+      const lenBuf = Buffer.from(buf.length.toString(16), "hex");
+      encodedItems.push(
+        Buffer.concat([Buffer.from([0xb7 + lenBuf.length]), lenBuf, buf]),
+      );
+    }
+  }
+
+  // Concatenate all encoded items
+  const payload = Buffer.concat(encodedItems);
+
+  // Encode the list
+  if (payload.length < 56) {
+    return Buffer.concat([
+      Buffer.from([0xc0 + payload.length]),
+      payload,
+    ]).toString("hex");
+  } else {
+    const lenBuf = Buffer.from(payload.length.toString(16), "hex");
+    return Buffer.concat([
+      Buffer.from([0xf7 + lenBuf.length]),
+      lenBuf,
+      payload,
+    ]).toString("hex");
+  }
+}
+
+/**
+ * Generate genesis.json configuration for QBFT consensus
  *
  * @returns Genesis configuration object
  */
 export function generateGenesisConfig(): GenesisConfig {
-  // Get validator addresses for clique signer list
+  // Get validator addresses for QBFT initial validators
   const validators = getValidators();
-  const signers = validators.map((v) => v.address.replace(/^0x/, "")); // Remove 0x prefix
+  const validatorAddresses = validators.map((v) =>
+    v.address.toLowerCase().replace("0x", ""),
+  ); // Lowercase, no 0x
 
   // Create allocation entries for all nodes
   const alloc: Record<string, AllocationEntry> = {};
   for (const node of NETWORK_NODES) {
-    alloc[node.address] = {
+    alloc[node.address.toLowerCase()] = {
       balance: NETWORK_CONFIG.initialBalance,
     };
   }
 
-  // Create extradata for clique
-  // Format: 0x + 32 bytes of zeros + validator addresses + 65 bytes of signature
-  // For genesis block, signature is 65 zero bytes (not signed yet)
-  const validatorString = signers.join(""); // Concatenate without 0x
-  const extradata = `0x${"0".repeat(64)}${validatorString}${"0".repeat(130)}`; // 32 bytes + validators + 65 bytes signature
+  // Create extradata for QBFT with proper RLP encoding
+  // Format: 0x + 32 zero bytes + RLP(validator_list) + 65 zero bytes
+  const vanity = "0".repeat(64); // 32 bytes of zeros
+  const validatorListRlp = encodeRlpList(validatorAddresses);
+  const signature = "0".repeat(130); // 65 bytes of zeros
+  const extradata = `0x${vanity}${validatorListRlp}${signature}`;
 
   const genesis: GenesisConfig = {
     config: {
@@ -77,12 +130,12 @@ export function generateGenesisConfig(): GenesisConfig {
       istanbulBlock: 0,
       berlinBlock: 0,
       londonBlock: 0,
-      clique: {
-        period: NETWORK_CONFIG.clique.period,
-        epoch: NETWORK_CONFIG.clique.epoch,
+      qbft: {
+        blockPeriodSeconds: NETWORK_CONFIG.qbft.blockPeriodSeconds,
+        epochLength: NETWORK_CONFIG.qbft.epochLength,
+        requestTimeoutSeconds: NETWORK_CONFIG.qbft.requestTimeoutSeconds,
+        transitionBlock: NETWORK_CONFIG.qbft.transitionBlock,
       },
-      // Don't include terminalTotalDifficulty for pure PoA networks
-      // Setting any value causes Geth to transition to PoS/Beacon mode
     },
     difficulty: NETWORK_CONFIG.difficulty,
     gasLimit: NETWORK_CONFIG.gasLimit,
@@ -103,9 +156,11 @@ export function logGenesisInfo(): void {
   logger.section("Genesis Configuration");
   logger.info(`Chain ID: ${NETWORK_CONFIG.chainId}`);
   logger.info(`Network ID: ${NETWORK_CONFIG.networkId}`);
-  logger.info(`Consensus: Clique`);
-  logger.info(`Block period: ${NETWORK_CONFIG.clique.period} seconds`);
-  logger.info(`Epoch length: ${NETWORK_CONFIG.clique.epoch} blocks`);
+  logger.info(`Consensus: QBFT`);
+  logger.info(
+    `Block period: ${NETWORK_CONFIG.qbft.blockPeriodSeconds} seconds`,
+  );
+  logger.info(`Epoch length: ${NETWORK_CONFIG.qbft.epochLength} blocks`);
   logger.info(
     `Gas limit: ${NETWORK_CONFIG.gasLimit} (${parseInt(NETWORK_CONFIG.gasLimit, 16) / 1000000} million)`,
   );
@@ -167,12 +222,12 @@ export function validateGenesisConfig(): {
     p2pPorts.add(node.p2pPort);
   });
 
-  // Check clique config
-  if (NETWORK_CONFIG.clique.period <= 0) {
-    errors.push("Clique block period must be > 0");
+  // Check QBFT config
+  if (NETWORK_CONFIG.qbft.blockPeriodSeconds <= 0) {
+    errors.push("QBFT block period must be > 0");
   }
-  if (NETWORK_CONFIG.clique.epoch <= 0) {
-    errors.push("Clique epoch must be > 0");
+  if (NETWORK_CONFIG.qbft.epochLength <= 0) {
+    errors.push("QBFT epoch must be > 0");
   }
 
   return {

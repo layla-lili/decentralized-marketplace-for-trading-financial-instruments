@@ -2,13 +2,13 @@
  * Web3 Provider - Handles ethers.js setup and RPC calls
  */
 
-import { JsonRpcProvider } from "ethers";
+import { ethers } from "ethers";
 
-const providers = new Map<string, JsonRpcProvider>();
+const providers = new Map<string, any>();
 
-export function getProvider(rpcUrl: string): JsonRpcProvider {
+export function getProvider(rpcUrl: string): any {
   if (!providers.has(rpcUrl)) {
-    providers.set(rpcUrl, new JsonRpcProvider(rpcUrl));
+    providers.set(rpcUrl, new ethers.JsonRpcProvider(rpcUrl));
   }
   return providers.get(rpcUrl)!;
 }

@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "commonjs",
+    "module": "node16",
     "lib": ["ES2022", "DOM"],
     "outDir": "./dist",
     "rootDir": ".",
@@ -13,7 +13,7 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "moduleResolution": "node",
+    "moduleResolution": "node16", // Change this from 'node'
     "types": ["mocha", "node"]
   },
   "include": ["src/**/*", "prisma/**/*", "tests/**/*"],

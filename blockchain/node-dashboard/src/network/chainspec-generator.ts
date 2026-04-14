@@ -1,28 +1,33 @@
 /**
- * Chainspec Generator for Nethermind
- * Converts our genesis.json format to Nethermind's chainspec.json format
+ * Chainspec Generator for Besu QBFT
+ * Creates chainspec configuration for Besu nodes with QBFT consensus
  *
- * Nethermind prefers chainspec.json over genesis.json
- * This ensures consistent configuration across both Geth and Nethermind
+ * Besu uses chainspec.json format for QBFT configuration
+ * This ensures all nodes run with identical QBFT settings
  */
 
 import { generateGenesisConfig } from "./genesis-generator";
-import { NETWORK_NODES } from "./network-config";
+import { NETWORK_NODES, getValidators } from "./network-config";
 import { writeGenesisFile, getConfigPath } from "../utils/file-utils";
 import { logger } from "../utils/logger";
 
 /**
- * Chainspec configuration interface (simplified)
+ * Chainspec configuration interface for QBFT
  */
-interface ChainspecConfig {
+interface QbftChainspec {
   name: string;
-  dataDir: string;
-  engine: {
-    Clique?: {
-      params: {
-        period: number;
-        epoch: number;
-      };
+  chainId: number;
+  protocol: {
+    ibft2: {
+      blockRewardWei: string;
+      beneficiaryMode: string;
+      ceil2Nby3Block: number;
+      chainId: number;
+      epochLength: number;
+      fixedDifficulty: number;
+      miningBeneficiary: string;
+      requestTimeout: number;
+      validatorContractAddress?: string;
     };
   };
   genesis: {
@@ -35,116 +40,106 @@ interface ChainspecConfig {
     coinbase: string;
   };
   params: {
-    accountStartNonce: string;
     chainId: number;
-    networkId: number;
+    accountStartNonce: string;
+    gasLimitBoundDivisor: string;
+    homesteadBlock: number;
+    daoForkBlock?: number;
+    daoForkSupport: boolean;
+    eip150Block: number;
+    eip150Hash: string;
+    eip155Block: number;
+    eip158Block: number;
+    byzantiumBlock: number;
+    constantinopleBlock: number;
+    petersburgBlock: number;
+    istanbulBlock: number;
+    muirGlacierBlock: number;
+    berlinBlock: number;
+    londonBlock: number;
     maximumExtraDataSize: string;
-    // Nethermind uses "Transition" suffix with hex block numbers, not "Block" suffix
-    homesteadTransition: string;
-    eip150Transition: string;
-    eip155Transition: string;
-    eip158Transition: string;
-    byzantiumTransition: string;
-    constantinopleTransition: string;
-    petersburgTransition: string;
-    istanbulTransition: string;
-    berlinTransition: string;
-    eip1559Transition: string;
-    daoHardforkTransition: string;
   };
-  accounts: Record<string, { balance: string; nonce: string }>;
+  accounts: Record<string, { balance: string; nonce?: string }>;
 }
 
 /**
- * Generate Nethermind chainspec from our genesis configuration
+ * Generate Besu QBFT chainspec
  */
-export function generateChainspec(genesisInput?: any): ChainspecConfig {
+export function generateChainspec(genesisInput?: any): QbftChainspec {
   const genesis = genesisInput ?? generateGenesisConfig();
+  const validators = getValidators();
+  const validatorList = validators.map((v) => v.address.toLowerCase());
+
+  // Build accounts object from genesis allocations
+  const accounts: Record<string, { balance: string; nonce?: string }> = {};
+  for (const [address, alloc] of Object.entries(genesis.alloc)) {
+    const addressLower = address.toLowerCase();
+    accounts[addressLower] = {
+      balance: (alloc as { balance: string }).balance,
+      nonce: "0x0",
+    };
+  }
 
   /**
-   * Chainspec structure for Nethermind + Clique
-   * Nethermind requires PascalCase engine key "Clique" and params nested under "params".
-   * Validators are encoded in genesis extraData — no separate list needed here.
+   * Besu QBFT Chainspec
+   * QBFT (previously IBFT2 in Besu) Byzantine Fault Tolerant consensus
    */
-  const chainspec: ChainspecConfig = {
-    name: "benchy",
-    dataDir: "benchy", // Nethermind node directory name
+  const chainspec: QbftChainspec = {
+    name: "benchy-qbft",
+    chainId: 31337,
 
-    // Engine configuration for Clique consensus (Nethermind PascalCase format)
-    engine: {
-      Clique: {
-        params: {
-          period: 2, // Seconds between blocks
-          epoch: 30000, // How often to recalculate signers
-        },
+    // QBFT consensus configuration (note: Besu calls it 'ibft2' but it's actually QBFT)
+    protocol: {
+      ibft2: {
+        blockRewardWei: "0x0", // No block rewards in private network
+        beneficiaryMode: "list", // Validators mode
+        ceil2Nby3Block: 0, // QBFT from genesis
+        chainId: 31337,
+        epochLength: 30000, // Recalculate validators every 30k blocks
+        fixedDifficulty: 1, // Fixed difficulty for PoA
+        miningBeneficiary: "0x0000000000000000000000000000000000000000",
+        requestTimeout: 10, // QBFT request timeout in seconds
       },
     },
 
     // Genesis block configuration
     genesis: {
-      nonce: genesis.nonce, // "0x0"
-      timestamp: genesis.timestamp, // Hex timestamp
-      difficulty: genesis.difficulty, // "0x1" (ignored in PoA)
-      gasLimit: genesis.gasLimit, // "0x1c9c380" (30M)
-      extraData: genesis.extradata, // Clique extradata with signers
-      mixHash: genesis.mixhash, // "0x000...000"
-      coinbase: "0x0000000000000000000000000000000000000000", // Ignored in clique
+      nonce: genesis.nonce,
+      timestamp: genesis.timestamp,
+      difficulty: genesis.difficulty,
+      gasLimit: genesis.gasLimit,
+      extraData: genesis.extradata, // Validator list in extraData
+      mixHash: genesis.mixhash,
+      coinbase: "0x0000000000000000000000000000000000000000",
     },
 
-    // Network and protocol parameters
+    // Protocol parameters
     params: {
+      chainId: 31337,
       accountStartNonce: "0x0",
-      chainId: 31337, // Must match genesis
-      networkId: 31337, // Must match genesis
-      // Clique blocks include 32-byte vanity + 65-byte signature = 97 bytes (0x61).
-      maximumExtraDataSize: "0x61",
-
-      // Nethermind requires "Transition" suffix with hex block numbers (not Geth's "Block" suffix)
-      // This ensures hardfork activation (especially London/EIP-1559) matches Geth's genesis
-      homesteadTransition: "0x0",
-      eip150Transition: "0x0",
-      eip155Transition: "0x0",
-      eip158Transition: "0x0",
-      byzantiumTransition: "0x0",
-      constantinopleTransition: "0x0",
-      petersburgTransition: "0x0",
-      istanbulTransition: "0x0",
-      berlinTransition: "0x0",
-      eip1559Transition: "0x0", // Critical: activates EIP-1559 baseFeePerGas in genesis header
-      // Disable DAO hardfork logic for this private Clique network.
-      // Without this, Nethermind may reject Clique block extraData (>32 bytes).
-      daoHardforkTransition: "0x7fffffffffffffff",
+      gasLimitBoundDivisor: "0x400",
+      homesteadBlock: 0,
+      daoForkSupport: false,
+      eip150Block: 0,
+      eip150Hash:
+        "0x0000000000000000000000000000000000000000000000000000000000000000",
+      eip155Block: 0,
+      eip158Block: 0,
+      byzantiumBlock: 0,
+      constantinopleBlock: 0,
+      petersburgBlock: 0,
+      istanbulBlock: 0,
+      muirGlacierBlock: 0,
+      berlinBlock: 0,
+      londonBlock: 0,
+      maximumExtraDataSize: "0x20", // 32 bytes for QBFT
     },
 
-    // Account allocations (same as genesis)
-    accounts: convertAccounts(genesis.alloc),
+    // Account allocations with balances
+    accounts,
   };
 
   return chainspec;
-}
-
-/**
- * Convert genesis alloc format to chainspec format
- * Genesis: { "address": { "balance": "0x..." } }
- * Chainspec: { "0xaddress": { "balance": "0x...", "nonce": "0x0" } }
- */
-function convertAccounts(
-  genesisAlloc: Record<string, { balance: string }>,
-): Record<string, { balance: string; nonce: string }> {
-  const accounts: Record<string, { balance: string; nonce: string }> = {};
-
-  for (const [address, data] of Object.entries(genesisAlloc)) {
-    // Add 0x prefix if not present
-    const addressWithPrefix = address.startsWith("0x")
-      ? address
-      : `0x${address}`;
-    accounts[addressWithPrefix] = {
-      balance: data.balance,
-      nonce: "0x0", // All accounts start with nonce 0
-    };
-  }
-
-  return accounts;
 }
 
 /**
@@ -169,16 +164,20 @@ export function saveChainspec(): void {
  * Log chainspec information
  */
 export function logChainspecInfo(): void {
-  logger.section("Chainspec Configuration (Nethermind)");
+  logger.section("Chainspec Configuration (Besu QBFT)");
   const chainspec = generateChainspec();
 
   logger.info(`Name: ${chainspec.name}`);
-  logger.info(`Chain ID: ${chainspec.params.chainId}`);
-  logger.info(`Network ID: ${chainspec.params.networkId}`);
+  logger.info(`Chain ID: ${chainspec.chainId}`);
 
-  logger.section("Clique Consensus");
-  logger.info(`Period: ${chainspec.engine.Clique?.params.period} seconds`);
-  logger.info(`Epoch: ${chainspec.engine.Clique?.params.epoch} blocks`);
+  logger.section("QBFT Consensus");
+  logger.info(
+    `Block Period: ${chainspec.protocol.ibft2.requestTimeout} seconds`,
+  );
+  logger.info(`Epoch Length: ${chainspec.protocol.ibft2.epochLength} blocks`);
+  logger.info(
+    `Request Timeout: ${chainspec.protocol.ibft2.requestTimeout} seconds`,
+  );
 
   logger.section("Genesis Block");
   logger.info(`Timestamp: ${chainspec.genesis.timestamp}`);
