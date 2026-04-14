@@ -44,8 +44,15 @@ contract DeployVault is Script {
  * 4. GOV (depends on TRG)
  * 5. Vault (holds all tokens)
  * 
- * Usage:
- * forge script script/DeployVault.s.sol:DeployAll --rpc-url http://localhost:8545 --broadcast
+ * QBFT Network Deployment:
+ * PRIVATE_KEY=0x1111111111111111111111111111111111111111111111111111111111111111 \
+ * forge script script/DeployAll.s.sol:DeployAll \
+ *   --rpc-url qbft \
+ *   --broadcast
+ * 
+ * Alice RPC:     http://localhost:8001 (validator)
+ * Elena RPC:     http://localhost:8005 (recommended for deployments)
+ * Chain ID:      31337 (QBFT private network)
  */
 contract DeployAll is Script {
     uint256 constant TRG_INITIAL_SUPPLY = 4000e18;
@@ -56,60 +63,82 @@ contract DeployAll is Script {
     address constant BEATRIZ = address(0x2222222222222222222222222222222222222222);
     
     function run() external {
+        // Get deployer private key from environment
+        // For QBFT: use Alice's key 0x1111111111111111111111111111111111111111111111111111111111111111
         uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
+        address deployer = vm.addr(deployerPrivateKey);
+        
+        console.log("\n========================================");
+        console.log("   FINANCIAL INSTRUMENTS DEPLOYMENT");
+        console.log("========================================");
+        console.log("\nNetwork Configuration:");
+        console.log("  Chain ID:      ", block.chainid);
+        console.log("  Block Number:  ", block.number);
+        console.log("  Deployer:      ", deployer);
+        console.log("  ETH Balance:   ", deployer.balance / 1e18, "ETH\n");
         
         vm.startBroadcast(deployerPrivateKey);
         
         // 1. Deploy TRG first
-        console.log("\n=== DEPLOYING TRG ===");
+        console.log("========================================");
+        console.log("STEP 1/5: Deploying TRG (Treasury)");
+        console.log("========================================");
         TRG trg = new TRG(TRG_INITIAL_SUPPLY);
-        console.log(" TRG deployed at:", address(trg));
-        console.log("  Supply: 4,000 TRG");
+        console.log("  [OK] TRG deployed at:   ", address(trg));
+        console.log("  [OK] Initial Supply:    ", TRG_INITIAL_SUPPLY / 1e18, "TRG\n");
         
         // 2. Deploy CLV (needs TRG)
-        console.log("\n=== DEPLOYING CLV ===");
+        console.log("========================================");
+        console.log("STEP 2/5: Deploying CLV (Climate)");
+        console.log("========================================");
         CLV clv = new CLV(address(trg), CLV_INITIAL_SUPPLY);
-        console.log(" CLV deployed at:", address(clv));
-        console.log("  Supply: 100 CLV");
+        console.log("  [OK] CLV deployed at:   ", address(clv));
+        console.log("  [OK] Initial Supply:    ", CLV_INITIAL_SUPPLY / 1e18, "CLV");
         
         // Distribute CLV
         clv.transfer(AYA, 10e18);
-        clv.transfer(BEATRIZ, 0);
-        console.log("  Distributed: Aya=10, Beatriz=0");
+        console.log("  [OK] Distribution:      Aya=10 CLV\n");
         
         // 3. Deploy ROO (needs TRG)
-        console.log("\n=== DEPLOYING ROO ===");
+        console.log("========================================");
+        console.log("STEP 3/5: Deploying ROO (Resources)");
+        console.log("========================================");
         ROO roo = new ROO(address(trg), ROO_INITIAL_SUPPLY);
-        console.log(" ROO deployed at:", address(roo));
-        console.log("  Supply: 100 ROO");
+        console.log("  [OK] ROO deployed at:   ", address(roo));
+        console.log("  [OK] Initial Supply:    ", ROO_INITIAL_SUPPLY / 1e18, "ROO");
         
         // Distribute ROO
-        roo.transfer(AYA, 0);
         roo.transfer(BEATRIZ, 20e18);
-        console.log("  Distributed: Aya=0, Beatriz=20");
+        console.log("  [OK] Distribution:      Beatriz=20 ROO\n");
         
         // 4. Deploy GOV (needs TRG)
-        console.log("\n=== DEPLOYING GOV ===");
+        console.log("========================================");
+        console.log("STEP 4/5: Deploying GOV (Governance)");
+        console.log("========================================");
         GOV gov = new GOV(address(trg));
-        console.log(" GOV deployed at:", address(gov));
-        console.log("  No initial bonds (bonds issued on-demand)");
+        console.log("  [OK] GOV deployed at:   ", address(gov));
+        console.log("  [OK] Status:            Bonds issued on-demand\n");
         
         // 5. Deploy Vault
-        console.log("\n=== DEPLOYING VAULT ===");
+        console.log("========================================");
+        console.log("STEP 5/5: Deploying Vault (Custody)");
+        console.log("========================================");
         Vault vault = new Vault();
-        console.log("[OK] Vault deployed at:", address(vault));
-        console.log("  Ready to receive asset deposits");
+        console.log("  [OK] Vault deployed at: ", address(vault));
+        console.log("  [OK] Status:            Ready for deposits\n");
         
         // Print summary
-        console.log("\n=== DEPLOYMENT COMPLETE ===");
-        console.log("TRG:", address(trg));
-        console.log("CLV:", address(clv));
-        console.log("ROO:", address(roo));
-        console.log("GOV:", address(gov));
-        console.log("Vault:", address(vault));
-        console.log("\nDeploy wallet:", msg.sender);
-        console.log("Chain ID:", block.chainid);
-        console.log("Block number:", block.number);
+        console.log("========================================");
+        console.log("   DEPLOYMENT SUCCESSFUL!");
+        console.log("========================================");
+        console.log("\nContract Addresses:");
+        console.log("  TRG:   ", address(trg));
+        console.log("  CLV:   ", address(clv));
+        console.log("  ROO:   ", address(roo));
+        console.log("  GOV:   ", address(gov));
+        console.log("  VAULT: ", address(vault));
+        console.log("\nDeployer: ", deployer);
+        console.log("Status:   Ready for testing\n");
         
         vm.stopBroadcast();
     }

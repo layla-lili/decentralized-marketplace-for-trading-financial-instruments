@@ -13,6 +13,12 @@ remappings = ["@openzeppelin/=lib/openzeppelin-contracts/"]
 
 [rpc_endpoints]
 localhost = "http://localhost:8545"
+qbft = "http://localhost:8005"
+alice = "http://localhost:8001"
+bob = "http://localhost:8002"
+cassandra = "http://localhost:8003"
+driss = "http://localhost:8004"
+elena = "http://localhost:8005"
 sepolia = "https://sepolia.infura.io/v3/${INFURA_KEY}"
 
 [profile.default.fuzz]
