@@ -206,6 +206,7 @@ router.get("/:symbol/book", async (req, res) => {
         status: "PENDING",
       },
       select: {
+        id: true,
         price: true,
         quantity: true,
         user: { select: { id: true, walletAddress: true } },
@@ -222,6 +223,7 @@ router.get("/:symbol/book", async (req, res) => {
         status: "PENDING",
       },
       select: {
+        id: true,
         price: true,
         quantity: true,
         user: { select: { id: true, walletAddress: true } },
@@ -230,7 +232,7 @@ router.get("/:symbol/book", async (req, res) => {
       take: 10,
     });
 
-    res.json({ symbol, bids, asks });
+    res.json({ symbol, buys: bids, sells: asks });
   } catch (error) {
     console.error("Error fetching order book:", error);
     res.status(500).json({ error: "Error fetching order book" });

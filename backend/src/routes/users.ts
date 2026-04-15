@@ -15,19 +15,31 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    //create user
+    // Check if user already exists by wallet address
+    const existingUser = await prisma.user.findUnique({
+      where: { walletAddress },
+      include: { balances: true, platformBalances: true },
+    });
+
+    if (existingUser) {
+      // User exists, return them (they're connecting with existing wallet)
+      return res.status(200).json(existingUser);
+    }
+
+    // User doesn't exist, create new
     const user = await prisma.user.create({
       data: { walletAddress, email, legalName },
+      include: { balances: true, platformBalances: true },
     });
 
     res.status(201).json(user);
   } catch (error: any) {
     console.error(error);
 
-    //Handle duplicate walletAddress or email
+    //Handle duplicate email
     if (error.code === "P2002") {
       return res.status(409).json({
-        error: "Wallet address or email already exists",
+        error: "Email already exists",
       });
     }
 
