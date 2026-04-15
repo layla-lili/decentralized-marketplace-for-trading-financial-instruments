@@ -25,12 +25,12 @@ router.get("/", async (req, res) => {
 });
 
 // Get user's trades
-router.get("/user/:address", async (req, res) => {
+router.get("/user/:userId", async (req, res) => {
   try {
-    const { address } = req.params;
+    const { userId } = req.params;
 
     const user = await prisma.user.findUnique({
-      where: { address },
+      where: { id: userId },
     });
 
     if (!user) {
@@ -54,7 +54,7 @@ router.get("/user/:address", async (req, res) => {
       },
     });
 
-    res.json({ address, trades });
+    res.json({ walletAddress: user.walletAddress, trades });
   } catch (error) {
     console.error("Error fetching user trades:", error);
     res.status(500).json({ error: "Error fetching user trades" });

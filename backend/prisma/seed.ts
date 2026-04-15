@@ -5,14 +5,14 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("📡 Seeding database...");
   // 1. Clear existing data (optional, for safety)
-  // 2. Create 4 assets
+  // 2. Create 4 assets with REAL contract addresses from Phase 5 deployment
   const assets = await Promise.all([
     prisma.asset.create({
       data: {
         name: "Triangle Token",
         symbol: "TRG",
         type: "STABLECOIN",
-        contractAddress: "0x1234567890123456789012345678901234567890",
+        contractAddress: "0xAE519FC2Ba8e6fFE6473195c092bF1BAe986ff90",
         decimals: 18,
       },
     }),
@@ -21,7 +21,7 @@ async function main() {
         name: "Clove Company Token",
         symbol: "CLV",
         type: "SHARE",
-        contractAddress: "0x2345678901234567890123456789012345678901",
+        contractAddress: "0x73b647cbA2FE75Ba05B8e12ef8F8D6327D6367bF",
         decimals: 18,
       },
     }),
@@ -30,7 +30,7 @@ async function main() {
         name: "Roo Bond",
         symbol: "ROO",
         type: "BOND",
-        contractAddress: "0x3456789012345678901234567890123456789012",
+        contractAddress: "0x08425D9Df219f93d5763c3e85204cb5B4cE33aAa",
         decimals: 18,
       },
     }),
@@ -39,7 +39,7 @@ async function main() {
         name: "Governance Token",
         symbol: "GOV",
         type: "SHARE",
-        contractAddress: "0x4567890123456789012345678901234567890123",
+        contractAddress: "0x6E05f58eEddA592f34DD9105b1827f252c509De0",
         decimals: 18,
       },
     }),
@@ -47,23 +47,26 @@ async function main() {
 
   console.log("✓ Created assets", assets.length);
 
-  // 3. Create 3 users: Aya, Beatriz, and Creator/Issuer
+  // 3. Create 3 users: Aya, Beatriz, and Creator/Issuer with real Ethereum-style addresses
   const users = await Promise.all([
     prisma.user.create({
       data: {
-        address: "0xaya123...", // Fake address
+        walletAddress: "0x1111111111111111111111111111111111111111",
+        email: "aya@platform.com",
         legalName: "Aya Merchant",
       },
     }),
     prisma.user.create({
       data: {
-        address: "0xbeatriz456...",
+        walletAddress: "0x2222222222222222222222222222222222222222",
+        email: "beatriz@platform.com",
         legalName: "Beatriz Silva",
       },
     }),
     prisma.user.create({
       data: {
-        address: "0xcreator789...",
+        walletAddress: "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+        email: "creator@platform.com",
         legalName: "Contract Creator",
       },
     }),

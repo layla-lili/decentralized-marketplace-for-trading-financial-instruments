@@ -10,15 +10,15 @@ const router = express.Router();
 //create BUY/SELL order
 router.post("/", async (req, res) => {
   try {
-    const { userAddress, assetSymbol, type, quantity, price } = req.body;
+    const { userId, assetSymbol, type, quantity, price } = req.body;
 
     //1.validate inputs
-    if (!userAddress || !assetSymbol || !type || !quantity || !price) {
+    if (!userId || !assetSymbol || !type || !quantity || !price) {
       return res.status(400).json({ error: "Missing required field" });
     }
 
     if (!["BUY", "SELL"].includes(type)) {
-      return res.status(400).json({ error: "Type must ne BUY or SELL" });
+      return res.status(400).json({ error: "Type must be BUY or SELL" });
     }
 
     if (Number(quantity) <= 0 || Number(price) <= 0) {
@@ -27,14 +27,14 @@ router.post("/", async (req, res) => {
       });
     }
 
-    //2.Find user
+    //2. Find user
     const user = await prisma.user.findUnique({
-      where: { address: userAddress },
+      where: { id: userId },
     });
 
     if (!user) {
       return res.status(404).json({
-        error: "user not found",
+        error: "User not found",
       });
     }
 
@@ -169,7 +169,7 @@ router.get("/:symbol", async (req, res) => {
       },
       include: {
         user: {
-          select: { address: true, legalName: true },
+          select: { id: true, walletAddress: true, legalName: true },
         },
       },
 
@@ -208,7 +208,7 @@ router.get("/:symbol/book", async (req, res) => {
       select: {
         price: true,
         quantity: true,
-        user: { select: { address: true } },
+        user: { select: { id: true, walletAddress: true } },
       },
       orderBy: { price: "desc" },
       take: 10,
@@ -224,7 +224,7 @@ router.get("/:symbol/book", async (req, res) => {
       select: {
         price: true,
         quantity: true,
-        user: { select: { address: true } },
+        user: { select: { id: true, walletAddress: true } },
       },
       orderBy: { price: "asc" },
       take: 10,
@@ -241,11 +241,11 @@ router.get("/:symbol/book", async (req, res) => {
 router.post("/:orderId/cancel", async (req, res) => {
   try {
     const { orderId } = req.params;
-    const { userAddress } = req.body;
+    const { userId } = req.body;
 
     //1. Find user
     const user = await prisma.user.findUnique({
-      where: { address: userAddress },
+      where: { id: userId },
     });
 
     if (!user) {

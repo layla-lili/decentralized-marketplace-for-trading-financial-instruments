@@ -1,9 +1,7 @@
 datasource db {
     provider = "postgresql"
     url      = env("DATABASE_URL")
-} 
-
-
+}
 
 generator client {
     provider = "prisma-client-js"
@@ -28,29 +26,45 @@ enum AssetType {
 }
 
 model Asset {
-    id              String            @id @default(cuid()) //unique id
-    name            String //Triangle
-    symbol          String            @unique //"TRG"
-    type            AssetType // STABLECOIN, SHARE, BOND
-    contractAddress String            @unique //"0x5fbd2315 ..."
-    decimals        Int               @default(18) //Precision
-    priceHistory    Json              @default("[]") //array of prices over time
-    createdAt       DateTime          @default(now())
-    balances        PlatformBalance[] //Link tousers holding this
-    orders          Order[] //Link to oders for this asset
-    trades          Trade[] // Link to trades
+    id              String    @id @default(cuid())
+    name            String
+    symbol          String    @unique
+    type            AssetType
+    contractAddress String    @unique
+    decimals        Int       @default(18)
+    priceHistory    Json      @default("[]")
+    createdAt       DateTime  @default(now())
+
+    platformBalances PlatformBalance[]
+    orders           Order[]
+    trades           Trade[]
 }
 
 model User {
     id            String   @id @default(cuid())
-    address       String   @unique // "0xaya123..."
+    walletAddress String   @unique // "0xaya123..." - Connection to QBFT account
     legalName     String // "Aya Merchant"
     passportPhoto String? // S3 URL (optional)
+    email         String   @unique
     createdAt     DateTime @default(now())
-    updatedAt     DateTime @updatedAt // Auto-updates on change
+    updatedAt     DateTime @updatedAt
 
-    balances PlatformBalance[] // Their balances
-    orders   Order[] // Their orders
+    balances         Balance[]
+    platformBalances PlatformBalance[]
+    orders           Order[]
+    transactions     Transaction[]
+}
+
+model Balance {
+    id        String   @id @default(cuid())
+    userId    String
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    tokenType String // "TRG" | "CLV" | "ROO" | "GOV"
+    amount    String // BigInt as string for precision
+    updatedAt DateTime @updatedAt
+
+    @@unique([userId, tokenType])
+    @@index([userId])
 }
 
 model PlatformBalance {
@@ -107,4 +121,19 @@ model Trade {
     sellOrder Order @relation("SellOrder", fields: [sellOrderId], references: [id])
 
     @@index([timestamp]) // Fast lookup by time
+}
+
+model Transaction {
+    id        String   @id @default(cuid())
+    userId    String
+    user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+    txHash    String?
+    action    String // "TRANSFER" | "MINT" | "BURN"
+    tokenType String
+    amount    String // BigInt as string
+    status    String // "PENDING" | "CONFIRMED" | "FAILED"
+    createdAt DateTime @default(now())
+
+    @@index([userId])
+    @@index([status])
 }

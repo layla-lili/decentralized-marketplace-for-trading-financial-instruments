@@ -4,9 +4,10 @@ import { prisma } from "./db";
 import { usersRouter } from "./routes/users";
 import { ordersRouter } from "./routes/orders";
 import tradesRouter from "./routes/trades";
+import { transfersRouter } from "./routes/transfers";
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // === MIDDLEWARE ===
 app.use(express.json());
@@ -35,6 +36,7 @@ app.use((err: any, req: any, res: any, next: any) => {
 app.use("/api/users", usersRouter);
 app.use("/api/orders", ordersRouter);
 app.use("/api/trades", tradesRouter);
+app.use("/api/transfers", transfersRouter);
 
 // === START SERVER ===
 app.listen(PORT, () => {

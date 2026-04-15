@@ -7,27 +7,27 @@ const router = express.Router();
 
 router.post("/register", async (req, res) => {
   try {
-    const { address, legalName } = req.body;
+    const { walletAddress, email, legalName } = req.body;
     //validate
-    if (!address || !legalName) {
+    if (!walletAddress || !email || !legalName) {
       return res.status(400).json({
-        error: "Missing address or legalName",
+        error: "Missing walletAddress, email, or legalName",
       });
     }
 
     //create user
     const user = await prisma.user.create({
-      data: { address, legalName },
+      data: { walletAddress, email, legalName },
     });
 
     res.status(201).json(user);
   } catch (error: any) {
     console.error(error);
 
-    //Handle duplicate address
+    //Handle duplicate walletAddress or email
     if (error.code === "P2002") {
       return res.status(409).json({
-        error: "Address already exists",
+        error: "Wallet address or email already exists",
       });
     }
 
@@ -35,13 +35,13 @@ router.post("/register", async (req, res) => {
   }
 });
 
-router.get("/:address", async (req, res) => {
+router.get("/:userId", async (req, res) => {
   try {
-    const { address } = req.params;
+    const { userId } = req.params;
 
     const user = await prisma.user.findUnique({
-      where: { address },
-      include: { balances: true },
+      where: { id: userId },
+      include: { balances: true, platformBalances: true },
     });
 
     if (!user) {
@@ -54,27 +54,28 @@ router.get("/:address", async (req, res) => {
   }
 });
 
-
-router.get("/:address/balances", async (req, res) => {
+router.get("/:userId/balances", async (req, res) => {
   try {
-    const { address } = req.params;
+    const { userId } = req.params;
     const user = await prisma.user.findUnique({
-      where: { address },
+      where: { id: userId },
       include: {
-        balances: {
+        balances: true,
+        platformBalances: {
           include: { asset: true },
         },
       },
     });
     if (!user) {
       return res.status(404).json({
-        error: "User npt found",
+        error: "User not found",
       });
     }
 
     res.json({
-      address: user.address,
+      walletAddress: user.walletAddress,
       balances: user.balances,
+      platformBalances: user.platformBalances,
     });
   } catch (error) {
     console.error(error);
