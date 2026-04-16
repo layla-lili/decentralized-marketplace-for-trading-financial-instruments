@@ -14,6 +14,7 @@ interface WalletContextType {
     walletAddress: string,
     legalName: string,
     email: string,
+    passportPhoto?: string | null,
   ) => Promise<void>;
   disconnectWallet: () => void;
   loadUserData: (userId: string) => Promise<void>;
@@ -51,10 +52,20 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const connectWallet = useCallback(
-    async (walletAddress: string, legalName: string, email: string) => {
+    async (
+      walletAddress: string,
+      legalName: string,
+      email: string,
+      passportPhoto?: string | null,
+    ) => {
       setIsConnecting(true);
       try {
-        const newUser = await api.registerUser(walletAddress, legalName, email);
+        const newUser = await api.registerUser(
+          walletAddress,
+          legalName,
+          email,
+          passportPhoto,
+        );
         setUser(newUser);
 
         // Load initial balances

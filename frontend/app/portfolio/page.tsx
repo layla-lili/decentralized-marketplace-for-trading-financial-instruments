@@ -30,6 +30,11 @@ export default function PortfolioPage() {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState("");
   const [withdrawSuccess, setWithdrawSuccess] = useState("");
+  const [depositingAsset, setDepositingAsset] = useState<string | null>(null);
+  const [depositAmount, setDepositAmount] = useState("");
+  const [isDepositing, setIsDepositing] = useState(false);
+  const [depositError, setDepositError] = useState("");
+  const [depositSuccess, setDepositSuccess] = useState("");
   const [pendingOrders, setPendingOrders] = useState<any[]>([]);
 
   const loadPendingOrders = async () => {
@@ -128,6 +133,39 @@ export default function PortfolioPage() {
       );
     } finally {
       setIsWithdrawing(false);
+    }
+  };
+
+  const handleDeposit = async (assetSymbol: string) => {
+    if (!userId || !depositAmount || parseFloat(depositAmount) <= 0) {
+      setDepositError("Please enter a valid amount");
+      return;
+    }
+
+    setIsDepositing(true);
+    setDepositError("");
+    setDepositSuccess("");
+
+    try {
+      // In production, this would send funds to the vault first
+      // For audit purposes, we'll call the deposit endpoint directly
+      // This simulates the user having already sent funds to the vault contract
+
+      const result = await api.deposit(userId, assetSymbol, depositAmount);
+      setDepositSuccess(`✓ Deposit confirmed! Your balance has been updated.`);
+      setDepositAmount("");
+      setDepositingAsset(null);
+
+      // Refresh balances after 2 seconds
+      setTimeout(() => {
+        refreshBalances(userId);
+      }, 2000);
+    } catch (error) {
+      setDepositError(
+        error instanceof Error ? error.message : "Deposit failed",
+      );
+    } finally {
+      setIsDepositing(false);
     }
   };
 
@@ -281,18 +319,32 @@ export default function PortfolioPage() {
                           ).toFixed(2)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setWithdrawingAsset(symbol);
-                              setWithdrawAmount("");
-                              setWithdrawError("");
-                              setWithdrawSuccess("");
-                            }}
-                          >
-                            Withdraw
-                          </Button>
+                          <div className="flex gap-2 justify-end">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setDepositingAsset(symbol);
+                                setDepositAmount("");
+                                setDepositError("");
+                                setDepositSuccess("");
+                              }}
+                            >
+                              Deposit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setWithdrawingAsset(symbol);
+                                setWithdrawAmount("");
+                                setWithdrawError("");
+                                setWithdrawSuccess("");
+                              }}
+                            >
+                              Withdraw
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -410,6 +462,86 @@ export default function PortfolioPage() {
                   className="flex-1"
                 >
                   {isWithdrawing ? "Processing..." : "Confirm Withdrawal"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deposit Dialog */}
+      {depositingAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-slate-800 border border-slate-700 rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-lg font-semibold text-white mb-4">
+              Deposit {depositingAsset}
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-2">
+                  Amount
+                </label>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  value={depositAmount}
+                  onChange={(e) => setDepositAmount(e.target.value)}
+                  className="bg-slate-700 border-slate-600 text-white"
+                />
+                <div className="text-xs text-slate-400 mt-2">
+                  Enter amount to deposit into your account
+                </div>
+              </div>
+
+              <div className="text-sm bg-blue-900/30 border border-blue-700 p-3 rounded">
+                <div className="text-blue-400 font-semibold mb-2">
+                  ℹ️ Deposit Process
+                </div>
+                <div className="text-blue-200 text-xs space-y-1">
+                  <div>
+                    • This deposits {depositingAsset} into your trading account
+                  </div>
+                  <div>• Your balance will increase after confirmation</div>
+                  <div>
+                    • In production, you would first send funds to the vault
+                    contract
+                  </div>
+                </div>
+              </div>
+
+              {depositError && (
+                <div className="text-sm text-red-500 bg-red-900/20 p-2 rounded">
+                  {depositError}
+                </div>
+              )}
+
+              {depositSuccess && (
+                <div className="text-sm text-green-500 bg-green-900/20 p-2 rounded">
+                  {depositSuccess}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setDepositingAsset(null);
+                    setDepositAmount("");
+                    setDepositError("");
+                  }}
+                  disabled={isDepositing}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => handleDeposit(depositingAsset)}
+                  disabled={isDepositing || !depositAmount}
+                  className="flex-1"
+                >
+                  {isDepositing ? "Processing..." : "Confirm Deposit"}
                 </Button>
               </div>
             </div>

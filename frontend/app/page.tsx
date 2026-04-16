@@ -29,7 +29,9 @@ export default function HomePage() {
     walletAddress: "",
     legalName: "",
     email: "",
+    passportPhoto: null as File | null,
   });
+  const [passportPreview, setPassportPreview] = useState<string>("");
   const [error, setError] = useState("");
 
   const handleConnect = async (e: React.FormEvent) => {
@@ -45,13 +47,32 @@ export default function HomePage() {
     }
 
     try {
+      // Convert passport photo to base64 if provided
+      let passportPhotoData: string | null = null;
+      if (formData.passportPhoto) {
+        passportPhotoData = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            resolve(reader.result as string);
+          };
+          reader.readAsDataURL(formData.passportPhoto!);
+        });
+      }
+
       await connectWallet(
         formData.walletAddress,
         formData.legalName,
         formData.email,
+        passportPhotoData,
       );
       setShowConnectDialog(false);
-      setFormData({ walletAddress: "", legalName: "", email: "" });
+      setFormData({
+        walletAddress: "",
+        legalName: "",
+        email: "",
+        passportPhoto: null,
+      });
+      setPassportPreview("");
     } catch (err) {
       const errorMsg =
         err instanceof Error ? err.message : "Failed to connect wallet";
@@ -59,7 +80,7 @@ export default function HomePage() {
       // Provide helpful error messages
       if (errorMsg.includes("Failed to fetch") || errorMsg.includes("CORS")) {
         setError(
-          "Backend server not responding. Make sure backend is running on http://localhost:3000",
+          "Backend server not responding. Make sure backend is running on http://localhost:3001",
         );
       } else if (errorMsg.includes("API error")) {
         setError(`API Error: ${errorMsg}. Check backend logs for details.`);
@@ -150,6 +171,37 @@ export default function HomePage() {
                           setFormData({ ...formData, email: e.target.value })
                         }
                       />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">
+                        Passport Photo (Optional)
+                      </label>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            setFormData({ ...formData, passportPhoto: file });
+                            // Show preview
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                              setPassportPreview(reader.result as string);
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                        }}
+                        className="bg-slate-700 border-slate-600 text-white"
+                      />
+                      {passportPreview && (
+                        <div className="mt-2">
+                          <img
+                            src={passportPreview}
+                            alt="Passport preview"
+                            className="h-20 w-20 object-cover rounded border border-slate-600"
+                          />
+                        </div>
+                      )}
                     </div>
                     {error && (
                       <div className="text-sm text-red-500 bg-red-50 p-2 rounded">

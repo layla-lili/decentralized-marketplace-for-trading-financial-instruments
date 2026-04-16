@@ -7,7 +7,7 @@ const router = express.Router();
 
 router.post("/register", async (req, res) => {
   try {
-    const { walletAddress, email, legalName } = req.body;
+    const { walletAddress, email, legalName, passportPhoto } = req.body;
     //validate
     if (!walletAddress || !email || !legalName) {
       return res.status(400).json({
@@ -28,7 +28,12 @@ router.post("/register", async (req, res) => {
 
     // User doesn't exist, create new
     const user = await prisma.user.create({
-      data: { walletAddress, email, legalName },
+      data: {
+        walletAddress,
+        email,
+        legalName,
+        passportPhoto: passportPhoto || null,
+      },
       include: { balances: true, platformBalances: true },
     });
 

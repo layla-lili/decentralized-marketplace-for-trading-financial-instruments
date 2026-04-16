@@ -10,7 +10,7 @@ import {
 } from "./types";
 
 const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
 
 // Generic fetch wrapper
 async function fetchAPI<T>(
@@ -47,10 +47,20 @@ export const api = {
   health: () => fetchAPI<HealthResponse>("/health"),
 
   // Users
-  registerUser: (walletAddress: string, legalName: string, email: string) =>
+  registerUser: (
+    walletAddress: string,
+    legalName: string,
+    email: string,
+    passportPhoto?: string | null,
+  ) =>
     fetchAPI<User>("/users/register", {
       method: "POST",
-      body: JSON.stringify({ walletAddress, legalName, email }),
+      body: JSON.stringify({
+        walletAddress,
+        legalName,
+        email,
+        passportPhoto: passportPhoto || null,
+      }),
     }),
 
   getUserProfile: (userId: string) => fetchAPI<User>(`/users/${userId}`),

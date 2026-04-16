@@ -14,6 +14,7 @@ export interface User {
   walletAddress: string;
   legalName: string;
   email: string;
+  passportPhoto?: string | null;
   createdAt: string;
   updatedAt: string;
   platformBalances?: PlatformBalance[];
