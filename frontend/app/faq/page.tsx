@@ -108,6 +108,11 @@ export default function FAQPage() {
                 Portfolio
               </Button>
             </Link>
+            <Link href="/transactions">
+              <Button variant="outline" size="sm">
+                History
+              </Button>
+            </Link>
           </div>
         </div>
       </nav>

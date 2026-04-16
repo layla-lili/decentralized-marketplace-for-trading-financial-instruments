@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useWallet } from "@/app/providers";
 import { api } from "@/lib/api";
 import { PlatformBalance } from "@/lib/types";
+import { AllocationChart } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -213,6 +214,11 @@ export default function PortfolioPage() {
                 Assets
               </Button>
             </Link>
+            <Link href="/transactions">
+              <Button variant="outline" size="sm">
+                History
+              </Button>
+            </Link>
             <Link href="/faq">
               <Button variant="outline" size="sm">
                 FAQ
@@ -273,6 +279,26 @@ export default function PortfolioPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Allocation Chart */}
+        {balances?.platformBalances && balances.platformBalances.length > 0 && (
+          <div className="mb-8">
+            <AllocationChart
+              data={balances.platformBalances.map(
+                (balance: PlatformBalance) => ({
+                  label: balance.asset?.symbol || "Unknown",
+                  value: parseFloat(balance.balance || "0"),
+                  color: [
+                    "#3b82f6", // Blue
+                    "#10b981", // Green
+                    "#f59e0b", // Amber
+                    "#ef4444", // Red
+                  ][balances.platformBalances.indexOf(balance) % 4],
+                }),
+              )}
+            />
+          </div>
+        )}
 
         {/* Holdings Table */}
         <Card className="bg-slate-800 border-slate-700">
@@ -361,16 +387,6 @@ export default function PortfolioPage() {
             )}
           </CardContent>
         </Card>
-
-        {/* Coming Soon */}
-        <div className="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Coming Soon</h2>
-          <ul className="space-y-2 text-slate-300 text-sm">
-            <li>✓ View pending orders</li>
-            <li>✓ Trade history</li>
-            <li>✓ Portfolio allocation chart</li>
-          </ul>
-        </div>
       </main>
 
       {/* Withdrawal Dialog */}

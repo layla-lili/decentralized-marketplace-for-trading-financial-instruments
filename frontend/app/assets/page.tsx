@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useWallet } from "@/app/providers";
 import { api } from "@/lib/api";
 import { OrderType, OrderBook, Trade, Order } from "@/lib/types";
+import { PriceChart } from "@/components/charts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -224,6 +225,11 @@ export default function AssetsPage() {
                 Portfolio
               </Button>
             </Link>
+            <Link href="/transactions">
+              <Button variant="outline" size="sm">
+                History
+              </Button>
+            </Link>
             <Link href="/faq">
               <Button variant="outline" size="sm">
                 FAQ
@@ -338,6 +344,21 @@ export default function AssetsPage() {
 
             {/* Order Book & Trades */}
             <div className="lg:col-span-2 space-y-6">
+              {/* Price Chart */}
+              {trades && trades.length > 0 && (
+                <PriceChart
+                  data={trades
+                    .filter((t) => t.symbol === selectedAsset)
+                    .map((t) => ({
+                      timestamp: new Date(t.timestamp),
+                      price: parseFloat(t.price),
+                    }))
+                    .slice(-20)} // Show last 20 trades
+                  title={`${selectedAsset} Price History`}
+                  assetSymbol={selectedAsset}
+                />
+              )}
+
               {/* Order Book */}
               {orderBook && (
                 <Card className="bg-slate-800 border-slate-700">

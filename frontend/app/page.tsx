@@ -236,7 +236,7 @@ export default function HomePage() {
           </p>
 
           {user ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Link href="/assets">
                 <Button className="w-full h-12 text-lg">
                   📊 Browse Assets
@@ -245,6 +245,11 @@ export default function HomePage() {
               <Link href="/portfolio">
                 <Button variant="outline" className="w-full h-12 text-lg">
                   💼 Your Portfolio
+                </Button>
+              </Link>
+              <Link href="/transactions">
+                <Button variant="outline" className="w-full h-12 text-lg">
+                  📜 History
                 </Button>
               </Link>
               <Link href="/faq">
