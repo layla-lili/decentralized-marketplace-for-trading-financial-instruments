@@ -47,8 +47,9 @@ router.post("/", async (req, res) => {
       return res.status(404).json({ error: "Asset not found" });
     }
 
-    //4. For BUY orders, check user has enough stablecoin balance
+    //4. Check user has sufficient balance to reserve
     if (type === "BUY") {
+      // BUY orders: check user has enough stablecoin (TRG)
       const stablecoinAsset = await prisma.asset.findUnique({
         where: { symbol: "TRG" },
       });
@@ -68,6 +69,25 @@ router.post("/", async (req, res) => {
         return res
           .status(400)
           .json({ error: "Insufficient stablecoin balance" });
+      }
+    } else {
+      // SELL orders: check user has enough of the asset
+      const sellerAssetBalance = await prisma.platformBalance.findUnique({
+        where: {
+          userId_assetId: {
+            userId: user.id,
+            assetId: asset.id,
+          },
+        },
+      });
+
+      const available =
+        BigInt(sellerAssetBalance?.balance || "0") -
+        BigInt(sellerAssetBalance?.reserved || "0");
+      if (available < BigInt(quantity)) {
+        return res.status(400).json({
+          error: `Insufficient ${assetSymbol} balance. You have ${available.toString()} available.`,
+        });
       }
     }
 
@@ -176,7 +196,21 @@ router.get("/:symbol", async (req, res) => {
       orderBy: { createdAt: "desc" },
     });
 
-    res.json({ Symbol, orders });
+    // Return formatted orders
+    const formattedOrders = orders.map((order) => ({
+      id: order.id,
+      userId: order.userId,
+      assetId: order.assetId,
+      symbol: symbol,
+      type: order.type,
+      quantity: order.quantity.toString(),
+      price: order.price.toString(),
+      status: order.status,
+      createdAt: order.createdAt.toISOString(),
+      updatedAt: order.updatedAt.toISOString(),
+    }));
+
+    res.json(formattedOrders);
   } catch (error) {
     console.error("Error fetching orders:", error);
     res.status(500).json({
@@ -275,7 +309,66 @@ router.post("/:orderId/cancel", async (req, res) => {
         .json({ error: `Cannot cancel ${order.status} order` });
     }
 
-    //5. Cancell order
+    //5. Unreserve the balance
+    const asset = await prisma.asset.findUnique({
+      where: { id: order.assetId },
+    });
+
+    if (asset) {
+      if (order.type === "BUY") {
+        // BUY order: unreserve stablecoin (TRG)
+        const stablecoin = await prisma.asset.findUnique({
+          where: { symbol: "TRG" },
+        });
+        const cost = (BigInt(order.quantity) * BigInt(order.price)).toString();
+        const buyerStablecoinBalance = await prisma.platformBalance.findUnique({
+          where: {
+            userId_assetId: {
+              userId: user.id,
+              assetId: stablecoin!.id,
+            },
+          },
+        });
+        const newReserved =
+          BigInt(buyerStablecoinBalance?.reserved || "0") - BigInt(cost);
+        await prisma.platformBalance.update({
+          where: {
+            userId_assetId: {
+              userId: user.id,
+              assetId: stablecoin!.id,
+            },
+          },
+          data: {
+            reserved: newReserved >= 0n ? newReserved.toString() : "0",
+          },
+        });
+      } else {
+        // SELL order: unreserve the asset
+        const sellerAssetBalance = await prisma.platformBalance.findUnique({
+          where: {
+            userId_assetId: {
+              userId: user.id,
+              assetId: order.assetId,
+            },
+          },
+        });
+        const newReserved =
+          BigInt(sellerAssetBalance?.reserved || "0") - BigInt(order.quantity);
+        await prisma.platformBalance.update({
+          where: {
+            userId_assetId: {
+              userId: user.id,
+              assetId: order.assetId,
+            },
+          },
+          data: {
+            reserved: newReserved >= 0n ? newReserved.toString() : "0",
+          },
+        });
+      }
+    }
+
+    //6. Cancel order
     const Cancelled = await prisma.order.update({
       where: { id: orderId },
       data: { status: "CANCELLED" },

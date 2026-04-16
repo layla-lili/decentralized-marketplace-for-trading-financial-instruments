@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useWallet } from "@/app/providers";
 import { api } from "@/lib/api";
-import { OrderType, OrderBook, Trade } from "@/lib/types";
+import { OrderType, OrderBook, Trade, Order } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -57,6 +57,7 @@ export default function AssetsPage() {
   const [orderBook, setOrderBook] = useState<OrderBook | null>(null);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [userTrades, setUserTrades] = useState<Trade[]>([]);
+  const [userOrders, setUserOrders] = useState<Order[]>([]);
   const [orderForm, setOrderForm] = useState<OrderForm>({
     type: OrderType.BUY,
     quantity: "",
@@ -65,6 +66,7 @@ export default function AssetsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null);
 
   const asset = ASSETS.find((a) => a.symbol === selectedAsset);
 
@@ -73,13 +75,19 @@ export default function AssetsPage() {
 
     loadOrderBook();
     loadTrades();
-    if (userId) loadUserTrades();
+    if (userId) {
+      loadUserTrades();
+      loadUserOrders();
+    }
 
     // Refresh every 5 seconds
     const interval = setInterval(() => {
       loadOrderBook();
       loadTrades();
-      if (userId) loadUserTrades();
+      if (userId) {
+        loadUserTrades();
+        loadUserOrders();
+      }
     }, 5000);
 
     return () => clearInterval(interval);
@@ -111,6 +119,39 @@ export default function AssetsPage() {
       setUserTrades(response.trades || []);
     } catch (err) {
       console.error("Failed to load user trades:", err);
+    }
+  };
+
+  const loadUserOrders = async () => {
+    if (!userId) return;
+    try {
+      // Get all orders for this asset
+      const orders = await api.listOrders(selectedAsset);
+      // Filter for current user's pending orders
+      const myOrders = Array.isArray(orders)
+        ? orders.filter(
+            (o: Order) => o.userId === userId && o.status === "PENDING",
+          )
+        : [];
+      setUserOrders(myOrders);
+    } catch (err) {
+      console.error("Failed to load user orders:", err);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    if (!userId) return;
+    setCancelingOrderId(orderId);
+    try {
+      await api.cancelOrder(orderId, userId);
+      setSuccess("Order cancelled successfully!");
+      await loadUserOrders();
+      await loadOrderBook();
+      await loadTrades();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to cancel order");
+    } finally {
+      setCancelingOrderId(null);
     }
   };
 
@@ -362,6 +403,76 @@ export default function AssetsPage() {
                   </CardContent>
                 </Card>
               )}
+
+              {/* My Open Orders */}
+              <Card className="bg-slate-800 border-slate-700">
+                <CardHeader>
+                  <CardTitle className="text-white">My Open Orders</CardTitle>
+                  <CardDescription>
+                    Your pending {selectedAsset} orders
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {userOrders.length > 0 ? (
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="border-slate-700">
+                          <TableHead className="text-slate-300">Type</TableHead>
+                          <TableHead className="text-slate-300 text-right">
+                            Quantity
+                          </TableHead>
+                          <TableHead className="text-slate-300 text-right">
+                            Price
+                          </TableHead>
+                          <TableHead className="text-slate-300 text-right">
+                            Action
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {userOrders.map((order) => (
+                          <TableRow key={order.id} className="border-slate-700">
+                            <TableCell>
+                              <span
+                                className={
+                                  order.type === "BUY"
+                                    ? "text-green-400 font-semibold"
+                                    : "text-red-400 font-semibold"
+                                }
+                              >
+                                {order.type}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-slate-300 text-right">
+                              {order.quantity}
+                            </TableCell>
+                            <TableCell className="text-slate-300 text-right">
+                              {order.price}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleCancelOrder(order.id)}
+                                disabled={cancelingOrderId === order.id}
+                                className="text-red-400 hover:text-red-300"
+                              >
+                                {cancelingOrderId === order.id
+                                  ? "Canceling..."
+                                  : "Cancel"}
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  ) : (
+                    <p className="text-slate-400">
+                      No open orders for {selectedAsset}. Create one above!
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
 
               {/* Recent Trades */}
               <Card className="bg-slate-800 border-slate-700">

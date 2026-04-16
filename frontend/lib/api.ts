@@ -76,9 +76,10 @@ export const api = {
   getOrderBook: (symbol: string) =>
     fetchAPI<OrderBook>(`/orders/${symbol}/book`),
 
-  cancelOrder: (orderId: string) =>
+  cancelOrder: (orderId: string, userId: string) =>
     fetchAPI<{ success: boolean }>(`/orders/${orderId}/cancel`, {
       method: "POST",
+      body: JSON.stringify({ userId }),
     }),
 
   // Trades
@@ -86,4 +87,44 @@ export const api = {
 
   getUserTrades: (userId: string) =>
     fetchAPI<UserTradesResponse>(`/trades/user/${userId}`),
+
+  // Transfers (Deposits/Withdrawals)
+  withdraw: (userId: string, assetSymbol: string, amount: string) =>
+    fetchAPI<{
+      transactionId: string;
+      transactionHash: string;
+      status: string;
+      amount: string;
+      asset: string;
+      recipientAddress: string;
+    }>("/transfers/withdrawals", {
+      method: "POST",
+      body: JSON.stringify({
+        userId,
+        assetSymbol,
+        amount,
+      }),
+    }),
+
+  deposit: (
+    userId: string,
+    assetSymbol: string,
+    amount: string,
+    txHash?: string,
+  ) =>
+    fetchAPI<{
+      transactionId: string;
+      status: string;
+      amount: string;
+      asset: string;
+      newBalance: string;
+    }>("/transfers/deposits", {
+      method: "POST",
+      body: JSON.stringify({
+        userId,
+        assetSymbol,
+        amount,
+        txHash,
+      }),
+    }),
 };

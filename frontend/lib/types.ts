@@ -1,3 +1,13 @@
+// Platform Balance Type
+export interface PlatformBalance {
+  id: string;
+  userId: string;
+  assetId: string;
+  balance: string;
+  reserved: string;
+  asset?: Asset;
+}
+
 // User Types
 export interface User {
   id: string;
@@ -6,6 +16,7 @@ export interface User {
   email: string;
   createdAt: string;
   updatedAt: string;
+  platformBalances?: PlatformBalance[];
 }
 
 export interface Balance {
@@ -16,8 +27,9 @@ export interface Balance {
 }
 
 export interface UserBalance {
-  userId: string;
+  walletAddress: string;
   balances: Balance[];
+  platformBalances: PlatformBalance[];
 }
 
 // Asset Types

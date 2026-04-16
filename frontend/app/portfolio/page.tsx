@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "@/app/providers";
+import { api } from "@/lib/api";
+import { PlatformBalance } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -22,20 +25,111 @@ import {
 
 export default function PortfolioPage() {
   const { user, userId, balances, refreshBalances } = useWallet();
+  const [withdrawingAsset, setWithdrawingAsset] = useState<string | null>(null);
+  const [withdrawAmount, setWithdrawAmount] = useState("");
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
+  const [withdrawSuccess, setWithdrawSuccess] = useState("");
+  const [pendingOrders, setPendingOrders] = useState<any[]>([]);
+
+  const loadPendingOrders = async () => {
+    if (!userId) return;
+    try {
+      // Load all orders from all assets to check for pending
+      const assets = ["TRG", "CLV", "ROO", "GOV"];
+      const allOrders: any[] = [];
+
+      for (const asset of assets) {
+        try {
+          const orders = await api.listOrders(asset);
+          if (Array.isArray(orders)) {
+            const userOrders = orders.filter(
+              (o) => o.userId === userId && o.status === "PENDING",
+            );
+            allOrders.push(...userOrders);
+          }
+        } catch (err) {
+          // Continue if one asset fails
+        }
+      }
+
+      setPendingOrders(allOrders);
+    } catch (err) {
+      console.error("Failed to load pending orders:", err);
+    }
+  };
 
   useEffect(() => {
     if (!userId) return;
 
     // Load balances immediately
     refreshBalances(userId);
+    loadPendingOrders();
 
     // Refresh every 10 seconds
     const interval = setInterval(() => {
       refreshBalances(userId);
+      loadPendingOrders();
     }, 10000);
 
     return () => clearInterval(interval);
   }, [userId, refreshBalances]);
+
+  const handleWithdraw = async (assetSymbol: string) => {
+    if (!userId || !withdrawAmount || parseFloat(withdrawAmount) <= 0) {
+      setWithdrawError("Please enter a valid amount");
+      return;
+    }
+
+    // Check available balance for this asset
+    const assetBalance = balances?.platformBalances?.find(
+      (b) => b.asset?.symbol === assetSymbol,
+    );
+
+    if (!assetBalance) {
+      setWithdrawError("Asset not found");
+      return;
+    }
+
+    const balance = parseFloat(assetBalance.balance || "0");
+    const reserved = parseFloat(assetBalance.reserved || "0");
+    const available = balance - reserved;
+    const withdrawAmount_num = parseFloat(withdrawAmount);
+
+    if (withdrawAmount_num > available) {
+      setWithdrawError(
+        `Insufficient balance. You have ${available.toFixed(2)} ${assetSymbol} available.`,
+      );
+      return;
+    }
+
+    setIsWithdrawing(true);
+    setWithdrawError("");
+    setWithdrawSuccess("");
+
+    try {
+      // Refresh balances first to ensure we have latest order status
+      await refreshBalances(userId);
+
+      const result = await api.withdraw(userId, assetSymbol, withdrawAmount);
+      setWithdrawSuccess(
+        `✓ Withdrawal successful! TX: ${result.transactionHash?.slice(0, 10)}...`,
+      );
+      setWithdrawAmount("");
+      setWithdrawingAsset(null);
+
+      // Refresh balances after 2 seconds
+      setTimeout(() => {
+        refreshBalances(userId);
+      }, 2000);
+    } catch (error) {
+      setWithdrawError(
+        error instanceof Error ? error.message : "Withdrawal failed",
+      );
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -54,12 +148,15 @@ export default function PortfolioPage() {
 
   // Calculate total value in TRG from platformBalances
   const totalValue =
-    user?.platformBalances?.reduce((sum, balance) => {
-      const value = parseFloat(balance.balance || "0");
-      // TODO: Multiply by token price when available
-      // For now: TRG=1, CLV=10, ROO=10, GOV=200
-      return sum + value;
-    }, 0) || 0;
+    balances?.platformBalances?.reduce(
+      (sum: number, balance: PlatformBalance) => {
+        const value = parseFloat(balance.balance || "0");
+        // TODO: Multiply by token price when available
+        // For now: TRG=1, CLV=10, ROO=10, GOV=200
+        return sum + value;
+      },
+      0,
+    ) || 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800">
@@ -132,7 +229,7 @@ export default function PortfolioPage() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-white">
-                {user?.platformBalances?.length || 0}
+                {balances?.platformBalances?.length || 0}
               </div>
               <p className="text-xs text-slate-400 mt-1">different types</p>
             </CardContent>
@@ -148,7 +245,8 @@ export default function PortfolioPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {user?.platformBalances && user.platformBalances.length > 0 ? (
+            {balances?.platformBalances &&
+            balances.platformBalances.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow className="border-slate-700">
@@ -165,15 +263,9 @@ export default function PortfolioPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {user.platformBalances.map((balance) => {
-                    // Map asset IDs to symbols (hardcoded for MVP)
-                    const assetSymbols: Record<string, string> = {
-                      cmnzgu4110000d9vd997500u3: "TRG",
-                      cmnzgu41f0003d9vdyaa188om: "CLV",
-                      cmnzgu41f0002d9vdv4s2mri0: "ROO",
-                      cmnzgu41c0001d9vd38d8adbq: "GOV",
-                    };
-                    const symbol = assetSymbols[balance.assetId] || "Unknown";
+                  {balances.platformBalances.map((balance: PlatformBalance) => {
+                    // Get symbol from the asset object returned by backend
+                    const symbol = balance.asset?.symbol || "Unknown";
 
                     return (
                       <TableRow key={balance.id} className="border-slate-700">
@@ -181,17 +273,23 @@ export default function PortfolioPage() {
                           {symbol}
                         </TableCell>
                         <TableCell className="text-slate-300 text-right font-mono text-sm">
-                          {balance.balance}
+                          {parseFloat(balance.balance || "0").toFixed(2)}
                         </TableCell>
                         <TableCell className="text-slate-300 text-right font-mono text-sm">
-                          {balance.reserved}
+                          {parseFloat(
+                            (balance as PlatformBalance).reserved || "0",
+                          ).toFixed(2)}
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
                             variant="outline"
                             size="sm"
-                            disabled
-                            title="Coming in Phase 7"
+                            onClick={() => {
+                              setWithdrawingAsset(symbol);
+                              setWithdrawAmount("");
+                              setWithdrawError("");
+                              setWithdrawSuccess("");
+                            }}
                           >
                             Withdraw
                           </Button>
@@ -216,13 +314,108 @@ export default function PortfolioPage() {
         <div className="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-6">
           <h2 className="text-lg font-semibold text-white mb-4">Coming Soon</h2>
           <ul className="space-y-2 text-slate-300 text-sm">
-            <li>✓ Withdraw funds to blockchain</li>
             <li>✓ View pending orders</li>
             <li>✓ Trade history</li>
             <li>✓ Portfolio allocation chart</li>
           </ul>
         </div>
       </main>
+
+      {/* Withdrawal Dialog */}
+      {withdrawingAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-slate-800 border border-slate-700 rounded-lg p-6 w-full max-w-md">
+            <h2 className="text-lg font-semibold text-white mb-4">
+              Withdraw {withdrawingAsset}
+            </h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-2">
+                  Amount
+                </label>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  className="bg-slate-700 border-slate-600 text-white"
+                />
+                {withdrawingAsset && balances?.platformBalances && (
+                  <div className="text-xs text-slate-400 mt-2">
+                    {(() => {
+                      const assetBalance = balances.platformBalances.find(
+                        (b) => b.asset?.symbol === withdrawingAsset,
+                      );
+                      const balance = parseFloat(assetBalance?.balance || "0");
+                      const reserved = parseFloat(
+                        assetBalance?.reserved || "0",
+                      );
+                      const available = balance - reserved;
+                      return `Available: ${available.toFixed(2)} ${withdrawingAsset}`;
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {pendingOrders.length > 0 && (
+                <div className="text-sm bg-amber-900/30 border border-amber-700 p-3 rounded">
+                  <div className="text-amber-400 font-semibold mb-2">
+                    ⚠️ Pending Orders Found ({pendingOrders.length})
+                  </div>
+                  <div className="text-amber-200 text-xs space-y-1 max-h-32 overflow-y-auto">
+                    {pendingOrders.map((order) => (
+                      <div key={order.id}>
+                        • {order.symbol}: {order.type} {order.quantity} @{" "}
+                        {order.price}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-amber-300 text-xs mt-2">
+                    Cancel all pending orders on the Assets page before
+                    withdrawing
+                  </div>
+                </div>
+              )}
+
+              {withdrawError && (
+                <div className="text-sm text-red-500 bg-red-900/20 p-2 rounded">
+                  {withdrawError}
+                </div>
+              )}
+
+              {withdrawSuccess && (
+                <div className="text-sm text-green-500 bg-green-900/20 p-2 rounded">
+                  {withdrawSuccess}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setWithdrawingAsset(null);
+                    setWithdrawAmount("");
+                    setWithdrawError("");
+                  }}
+                  disabled={isWithdrawing}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => handleWithdraw(withdrawingAsset)}
+                  disabled={isWithdrawing || !withdrawAmount}
+                  className="flex-1"
+                >
+                  {isWithdrawing ? "Processing..." : "Confirm Withdrawal"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
