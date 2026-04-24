@@ -1,4 +1,4 @@
-# Financial Instruments Platform 💰
+# Decentralized-marketplace-for-trading-financial-instruments 💰
 
 A decentralized marketplace for trading financial instruments (shares, bonds, and stablecoins) on a private blockchain, featuring real-time order matching, user authentication with KYC, and blockchain-backed asset custody.
 
